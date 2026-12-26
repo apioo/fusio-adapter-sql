@@ -20,11 +20,15 @@
 
 namespace Fusio\Adapter\Sql\Action;
 
+use DateTimeImmutable;
+use DateTimeInterface;
+use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Table;
 use Doctrine\DBAL\Types;
 use Doctrine\DBAL\Types\GuidType;
+use Exception;
 use Fusio\Engine\ActionAbstract;
 use Fusio\Engine\Exception\ConfigurationException;
 use Fusio\Engine\Form\BuilderInterface;
@@ -34,10 +38,11 @@ use PSX\DateTime\LocalDate;
 use PSX\DateTime\LocalDateTime;
 use PSX\DateTime\LocalTime;
 use PSX\Http\Exception as StatusCode;
-use PSX\Http\Exception\BadRequestException;
 use PSX\Record\Record;
 use PSX\Record\RecordInterface;
+use stdClass;
 use Symfony\Component\Uid\Uuid;
+use function json_encode;
 
 /**
  * Action which allows you to create an API endpoint based on any database table
@@ -126,7 +131,16 @@ abstract class SqlActionAbstract extends ActionAbstract
                 $value = $value->toDateTime();
             }
 
-            if ($value instanceof \DateTimeInterface) {
+            if (is_string($value) && $column->getType() instanceof Types\DateTimeType && preg_match('/^\d{4}-\d{2}-\d{2}T/', $value)) {
+                // not every database accepts ISO 8601 strings i.e. MySQL rejects the Z suffix
+                try {
+                    $value = new DateTimeImmutable($value);
+                } catch (Exception) {
+                    throw new StatusCode\BadRequestException('Property ' . $name . ' must be a valid date time');
+                }
+            }
+
+            if ($value instanceof DateTimeInterface) {
                 $platform = $connection->getDatabasePlatform();
                 if ($column->getType() instanceof Types\DateType) {
                     $value = $value->format($platform->getDateFormatString());
@@ -137,7 +151,7 @@ abstract class SqlActionAbstract extends ActionAbstract
                 } elseif ($column->getType() instanceof Types\TimeType) {
                     $value = $value->format($platform->getTimeFormatString());
                 }
-            } elseif (is_array($value) || $value instanceof \stdClass || $value instanceof RecordInterface) {
+            } elseif (is_array($value) || $value instanceof stdClass || $value instanceof RecordInterface) {
                 if ($column->getType() instanceof Types\IntegerType && $type === 'object') {
                     $object = Record::from($value);
                     if ($object->containsKey('id')) {
@@ -146,7 +160,7 @@ abstract class SqlActionAbstract extends ActionAbstract
                         throw new StatusCode\BadRequestException('Property ' . $name . ' must contain an object with id property');
                     }
                 } elseif ($column->getType() instanceof Types\JsonType) {
-                    $value = \json_encode($value);
+                    $value = json_encode($value);
                 }
             } elseif (is_resource($value)) {
                 if ($column->getType() instanceof Types\BlobType) {
@@ -263,7 +277,7 @@ abstract class SqlActionAbstract extends ActionAbstract
 
         if (is_array($mapping)) {
             return $mapping;
-        } elseif ($mapping instanceof \stdClass) {
+        } elseif ($mapping instanceof stdClass) {
             return (array) $mapping;
         }
 
