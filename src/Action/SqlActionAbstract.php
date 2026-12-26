@@ -22,7 +22,6 @@ namespace Fusio\Adapter\Sql\Action;
 
 use DateTimeImmutable;
 use DateTimeInterface;
-use DateTimeZone;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Schema\Index;
 use Doctrine\DBAL\Schema\Table;
@@ -225,9 +224,9 @@ abstract class SqlActionAbstract extends ActionAbstract
             } elseif ($type instanceof Types\DateType) {
                 $val = $val->format('Y-m-d');
             } elseif ($type instanceof Types\DateTimeType) {
-                $val = $val->format(\DateTime::RFC3339);
+                $val = $val->format(DateTimeInterface::RFC3339);
             } elseif ($type instanceof Types\DateTimeTzType) {
-                $val = $val->format(\DateTime::RFC3339_EXTENDED);
+                $val = $val->format(DateTimeInterface::RFC3339_EXTENDED);
             } elseif ($type instanceof Types\TimeType) {
                 $val = $val->format('H:i:s');
             } elseif ($type instanceof Types\BinaryType || $type instanceof Types\BlobType) {
