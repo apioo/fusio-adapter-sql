@@ -36,6 +36,7 @@ use Fusio\Engine\ParametersInterface;
 use PSX\DateTime\LocalDate;
 use PSX\DateTime\LocalDateTime;
 use PSX\DateTime\LocalTime;
+use PSX\DateTime\OffsetDateTime;
 use PSX\Http\Exception as StatusCode;
 use PSX\Record\Record;
 use PSX\Record\RecordInterface;
@@ -126,7 +127,7 @@ abstract class SqlActionAbstract extends ActionAbstract
                 throw new StatusCode\BadRequestException('Property ' . $name . ' must not be null');
             }
 
-            if ($value instanceof LocalDateTime || $value instanceof LocalDate || $value instanceof LocalTime) {
+            if ($value instanceof LocalDateTime || $value instanceof LocalDate || $value instanceof LocalTime || $value instanceof OffsetDateTime) {
                 $value = $value->toDateTime();
             }
 
