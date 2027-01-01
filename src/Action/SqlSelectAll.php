@@ -119,11 +119,13 @@ class SqlSelectAll extends SqlActionAbstract
     {
         $search = $request->get('search');
         if (!empty($search)) {
-            if (empty($searchColumn)) {
-                $searchColumn = $this->getSearchColumn($table);
+            // the search must only access the selected columns, otherwise the value of a hidden column could be guessed
+            // by observing the result
+            if (empty($searchColumn) || !in_array($searchColumn, $allColumns)) {
+                $searchColumn = $this->getSearchColumn($table, $allColumns);
             }
 
-            return (new DoctrineBuilder())->build($table, $searchColumn, $search);
+            return (new DoctrineBuilder())->build($table, $searchColumn, $search, null, $allColumns);
         }
 
         $filterBy = $request->get('filterBy');
@@ -154,16 +156,18 @@ class SqlSelectAll extends SqlActionAbstract
         return $condition;
     }
 
-    private function getSearchColumn(Table $table): string
+    /**
+     * @param list<string> $allColumns
+     */
+    private function getSearchColumn(Table $table, array $allColumns): string
     {
-        foreach ($table->getColumns() as $columnName => $column) {
-            $type = $column->getType();
-            if ($type instanceof StringType) {
-                return $columnName;
+        foreach ($table->getColumns() as $column) {
+            if ($column->getType() instanceof StringType && in_array($column->getName(), $allColumns)) {
+                return $column->getName();
             }
         }
 
-        foreach ($table->getColumns() as $columnName => $column) {
+        foreach ($allColumns as $columnName) {
             return $columnName;
         }
 

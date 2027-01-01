@@ -22,6 +22,7 @@ namespace Fusio\Adapter\Sql\Tests\Action;
 
 use Fusio\Adapter\Sql\Action\SqlSelectAll;
 use Fusio\Adapter\Sql\Tests\SqlTestCase;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PSX\Http\Environment\HttpResponseInterface;
 use PSX\Json\Parser;
 
@@ -526,6 +527,43 @@ JSON;
         $this->assertEquals(200, $response->getStatusCode());
         $this->assertEquals([], $response->getHeaders());
         $this->assertJsonStringEqualsJsonString($expect, $actual, $actual);
+    }
+
+    /**
+     * A column which is not selected must not influence the result, otherwise its value can be guessed by observing
+     * the number of results
+     */
+    #[DataProvider('hiddenColumnProvider')]
+    public function testHandleSearchHiddenColumn(array $configuration, string $search, array $expectIds): void
+    {
+        $parameters = $this->getParameters(array_merge([
+            'connection' => 1,
+            'table'      => 'app_news',
+        ], $configuration));
+
+        $action   = $this->getActionFactory()->factory(SqlSelectAll::class);
+        $response = $action->handle($this->getRequest(null, [], ['search' => $search]), $parameters, $this->getContext());
+
+        $actual = Parser::decode(Parser::encode($response->getBody()), true);
+
+        $this->assertSame($expectIds, array_column($actual['entry'], 'id'));
+        $this->assertSame(count($expectIds), $actual['totalResults']);
+    }
+
+    public static function hiddenColumnProvider(): array
+    {
+        $columns = ['columns' => ['id', 'title']];
+
+        return [
+            // a hidden column is ignored like an unknown column, no matter whether the guess is right or wrong
+            'wrong guess' => [$columns, 'content:zzz', [3, 2, 1]],
+            'right guess' => [$columns, 'content:foo', [3, 2, 1]],
+            'combined with visible column' => [$columns, 'id:3 AND content:zzz', [3]],
+            'only hidden columns' => [$columns, 'content:zzz AND price:1', [3, 2, 1]],
+            // the default search column must be a selected column too
+            'configured search column is hidden' => [$columns + ['searchColumn' => 'content'], 'bar', [3]],
+            'first string column is hidden' => [['columns' => ['id', 'content']], 'foo', []],
+        ];
     }
 
     public function testHandleFilterSearch(): void
