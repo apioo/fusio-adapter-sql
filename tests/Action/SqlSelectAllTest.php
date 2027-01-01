@@ -532,6 +532,9 @@ JSON;
     /**
      * A column which is not selected must not influence the result, otherwise its value can be guessed by observing
      * the number of results
+     *
+     * @param array<string, mixed> $configuration
+     * @param list<int> $expectIds
      */
     #[DataProvider('hiddenColumnProvider')]
     public function testHandleSearchHiddenColumn(array $configuration, string $search, array $expectIds): void
@@ -550,6 +553,9 @@ JSON;
         $this->assertSame(count($expectIds), $actual['totalResults']);
     }
 
+    /**
+     * @return array<string, array{array<string, mixed>, string, list<int>}>
+     */
     public static function hiddenColumnProvider(): array
     {
         $columns = ['columns' => ['id', 'title']];
